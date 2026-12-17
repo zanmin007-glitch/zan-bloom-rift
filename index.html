@@ -37,15 +37,19 @@ footer button{font:28px Georgia;letter-spacing:0;width:38px;min-width:38px;heigh
 .inspect #turntable{inset:0;width:100%;height:100%;justify-content:flex-start;padding:3vw}
 .inspect #inspect{left:auto;right:3vw;top:auto;bottom:5vh}
 @media(max-height:780px){#inspect{top:78.8%}footer{bottom:2vh}#mix{padding:3px 9px}}
+.learn{display:flex;justify-content:center;gap:8px;width:24vw;min-width:235px;margin:auto}
+.learn button{flex:1;min-width:0;margin:0;height:5.2vh;font-size:clamp(10px,.84vw,14px);letter-spacing:.1em}
+#tutorial{color:#86ffed;border-color:#52c9bc}
 </style>
 <canvas></canvas><div id=menu><main>
 <svg viewBox="0 0 120 94" fill="none" stroke="#ecc680" stroke-width="1.6"><circle cx="60" cy="46" r="34" stroke-dasharray="1 4"/><path d="M60 90Q51 56 11 40Q43 40 60 62Q77 40 109 40Q69 56 60 90ZM60 54L49 35L60 4L71 35ZM45 43L23 18L43 27ZM75 43L97 18L77 27Z"/><path fill="#ffe4aa" d="M60 44L56 34L60 19L64 34Z M60 82L53 63L60 69L67 63Z"/></svg>
 <h1>RIFTBLOOM</h1><small>— &nbsp; Duel of the shrines &nbsp; —</small>
-<div id=picks></div><div id=skill></div><button class=primary id=solo>◆ &nbsp; Play vs bot &nbsp; ◆</button><button id=multi>Online duel</button><button class=plain id=guide>How to play</button></main><div id="turntable" title="Double-click to reset"><span>↔ &nbsp; DRAG TO ROTATE</span></div><button id="inspect">Inspect 3D · V</button><footer><button onclick="chooseStage(-1)" aria-label="Previous stage">‹</button><div><span id=stageName></span><div id=rule></div></div><button onclick="chooseStage(1)" aria-label="Next stage">›</button></footer></div>
+<div id=picks></div><div id=skill></div><button class=primary id=solo>◆ &nbsp; Play vs bot &nbsp; ◆</button><button id=multi>Online duel</button><div class="learn"><button id=tutorial>▷ Tutorial</button><button id=guide>Controls</button></div></main><div id="turntable" title="Double-click to reset"><span>↔ &nbsp; DRAG TO ROTATE</span></div><button id="inspect">Inspect 3D · V</button><footer><button onclick="chooseStage(-1)" aria-label="Previous stage">‹</button><div><span id=stageName></span><div id=rule></div></div><button onclick="chooseStage(1)" aria-label="Next stage">›</button></footer></div>
 <div id=mix><button id=sound aria-label="Toggle sound"></button><input type=range id=vol aria-label="Sound volume" min=0 max=100 value=65></div><div id=overlay hidden><section id=card></section></div>
 <script id="simulation">
 
-function arena(first=0,second=0,stage=0){
+function arena(first=0,second=0,stage=0,practice=false){
+const damage={light:36,heavy:60,special:58,ultimate:115},basic=w=>w===3?damage.heavy:damage.light
 const D=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),cl=(x,l,h)=>Math.max(l,Math.min(h,x)),angle=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x)
 let id=0, s={stage,zones:stage==1?[[-460,134],[0,-152],[460,134]]:stage==2?[[-355,-55],[0,112],[355,-55]]:[],casts:[],t:0,u:[],fx:[],b:[],win:0}
 function add(k,t,x,y,h){let a={id:++id,k,t,x,y,h,m:h,a:t==1?0:Math.PI,cd:0,q:0,e:0,f:0,p:0,r:0,st:0,resp:0,g:0,l:1,cs:0,dn:0,kills:0,chain:0,run:false};s.u.push(a);return a}
@@ -66,11 +70,11 @@ function hit(a,b,n){
  if(b.k=='imp'&&a.k=='hero'){a.cs++;earn(a,15);fx('text',a,'+15')}
  if(b.k=='core')s.win=a.t
  }}
-function bolt(a,v,target,kind='bolt',power=1){s.b.push({kind,power,x:a.x,y:a.y,t:a.t,z:v,owner:a.id,target:target?.id,life:target?2:kind=='shot'?.58:.81})}
+function bolt(a,v,target,kind='bolt',power=1){s.b.push({kind,power,x:a.x,y:a.y,t:a.t,z:v,owner:a.id,target:target?.id,life:target?2.5:kind=='shot'?.77:1.09})}
 function tick(dt,inputs){
  if(s.win)return
  let prev=s.t;s.t+=dt
- if(Math.floor(s.t/12)>Math.floor(prev/12))wave(1000)
+ if(!practice&&Math.floor(s.t/15)>Math.floor(prev/15))wave(1000)
  s.fx=s.fx.filter(o=>s.t-o.b<.85)
  s.u=s.u.filter(o=>o.h||o.k!='imp')
  for(let a of s.u){
@@ -86,33 +90,34 @@ function tick(dt,inputs){
  function move(x,y,v){let d=Math.max(1,Math.hypot(x,y));a.x+=x*v*dt/d;a.y+=y*v*dt/d;a.run=true}
  if(H){
  let i=inputs[t], bot=!i
+ if(bot&&!b)continue
  if(bot){
  let back=a.h<120||enemy.some(o=>o.k=='spire'&&D(a,o)<338&&!s.u.some(j=>j.h&&j.t==t&&j.k=='imp'&&D(j,o)<320))
  i={x:back?-t:dist>(a.role==1?292:96)?Math.cos(angle(a,b)):0,y:back?-a.y/100:dist>(a.role==1?292:96)?Math.sin(angle(a,b)):0,a:angle(a,b),attack:dist<(a.role==1?386:130),q:dist<440,e:!back&&dist>200&&dist<267,f:b.wind&&dist<142&&b.wind.time<.1&&Math.sin(s.t*4)>0}}
- if(-a.x*t>895)a.h=Math.min(a.m,a.h+dt*82)
+ if(-a.x*t>895)a.h=Math.min(a.m,a.h+dt*62)
  if(!a.wind)a.a=i.a||0
- if(i.f&&!a.f){a.p=.235;a.f=2.65;a.wind=null;fx('guard',a)}
- if(i.e&&!a.e){a.e=3.2;a.dash=.14;a.da=a.a;fx('dash',a)}
- if(a.dash>0){move(Math.cos(a.da),Math.sin(a.da),1100);a.dash-=dt}
- else if(i.x||i.y)move(i.x,i.y,a.wind?90:a.boost?340:221)
+ if(i.f&&!a.f){a.p=.36;a.f=2.65;a.wind=null;fx('guard',a)}
+ if(i.e&&!a.e){a.e=3.2;a.dash=.2;a.da=a.a;fx('dash',a)}
+ if(a.dash>0){move(Math.cos(a.da),Math.sin(a.da),750);a.dash-=dt}
+ else if(i.x||i.y)move(i.x,i.y,a.wind?70:a.boost?258:170)
  
  if((i.ult||bot&&b.k=='hero'&&dist<[460,500,180,210][a.role])&&!a.ult){
  let d=bot?dist:cl(i.range||0,0,520),v=a.role==1&&!bot?i.aim||0:i.a||0
  a.ult=18
- s.casts.push({owner:a.id,t:a.t,role:a.role,x:a.x+(a.role==1?Math.cos(v)*d:0),y:a.y+(a.role==1?Math.sin(v)*d:0),v,b:s.t,delay:[.22,.68,.12,.32][a.role],radius:[550,172,210,265][a.role]})
+ s.casts.push({owner:a.id,t:a.t,role:a.role,x:a.x+(a.role==1?Math.cos(v)*d:0),y:a.y+(a.role==1?Math.sin(v)*d:0),v,b:s.t,delay:[.38,.85,.32,.48][a.role],radius:[550,172,210,265][a.role]})
  fx('text',a,['SKY CUT','STARFALL','FEAST','OVERLOAD'][a.role])
  }
- if(i.q&&!a.q&&!a.wind&&!a.p){if(a.role==2){a.dash=.16;a.da=a.a;a.wind={time:.17,power:3}}else bolt(a,a.a,null,['bolt','nova','','hook'][a.role]);a.q=a.role==3?5:3.8;fx('dash',a)}
+ if(i.q&&!a.q&&!a.wind&&!a.p){if(a.role==2){a.dash=.21;a.da=a.a;a.wind={time:.25,power:3,special:true}}else bolt(a,a.a,null,['bolt','nova','','hook'][a.role]);a.q=4.8;fx('dash',a)}
  if(i.d&&!a.cd&&!a.wind){
  let o=s.u.filter(o=>o.k=='imp'&&o.t==t&&o.h&&o.h<=o.m*.3&&D(a,o)<160).sort((l,r)=>D(a,l)-D(a,r))[0]
  if(o){o.h=0;a.dn++;a.cd=.36;earn(a,10);fx('burst',o,'DENY +10')}}
- if(i.attack&&!a.cd&&!a.wind&&!a.p){a.chain=a.combo?a.chain%3+1:1;a.combo=1.12;a.wind={time:a.r?.06:.19,power:a.r?3:a.chain};a.r=0;a.cd=.48}
- if(a.wind&&(a.wind.time-=dt)<=0){let w=a.wind.power;a.swing=.18;a.wind=null;if(a.role==1){bolt(a,a.a,null,'shot',w);fx('dash',a)}else{fx('slash',a,w)
- for(let o of enemy)if(D(a,o)<(w==3?165:140)&&Math.cos(angle(a,o)-a.a)>(w==3?-.35:.19))hit(a,o,(w==3?86:46)+6*(a.l-1))}}
+ if(i.attack&&!a.cd&&!a.wind&&!a.p){a.chain=a.combo?a.chain%3+1:1;a.combo=1.55;a.wind={time:a.r?.12:.34,power:a.r?3:a.chain};a.r=0;a.cd=.70}
+ if(a.wind&&(a.wind.time-=dt)<=0){let w=a.wind.power,special=a.wind.special;a.swing=.18;a.wind=null;if(a.role==1){bolt(a,a.a,null,'shot',w);fx('dash',a)}else{fx('slash',a,w)
+ for(let o of enemy)if(D(a,o)<(w==3?165:140)&&Math.cos(angle(a,o)-a.a)>(w==3?-.35:.19))hit(a,o,special?damage.special:basic(w))}}
  }else if(I){
- if(dist>65){let v=dist<285?angle(a,b):Math.atan2(-a.y*.18,150*t);a.a=v;move(Math.cos(v),Math.sin(v),78)}
- else if(!a.cd){a.a=angle(a,b);a.cd=1;hit(a,b,16);fx('slash',a,0)}
- }else if(!a.cd&&dist<325){bolt(a,angle(a,b),b);a.cd=1.12}
+ if(dist>65){let v=dist<285?angle(a,b):Math.atan2(-a.y*.18,150*t);a.a=v;move(Math.cos(v),Math.sin(v),60)}
+ else if(!a.cd){a.a=angle(a,b);a.cd=1.3;hit(a,b,16);fx('slash',a,0)}
+ }else if(!a.cd&&dist<325){bolt(a,angle(a,b),b);a.cd=1.5}
  if(I||H){
  for(let o of s.u)if(o!=a&&o.h&&!(a.t==o.t&&o.k=='spire')){let d=D(o,a),r=(I?16:23)+(o.k=='hero'?23:o.k=='imp'?16:45);if(d<r){let v=angle(o,a);a.x+=Math.cos(v)*(r-d)*.42;a.y+=Math.sin(v)*(r-d)*.42}}
  a.x=cl(a.x,-1170,1170);a.y=cl(a.y,-267,267)}
@@ -131,9 +136,9 @@ function tick(dt,inputs){
  let x=b.x-u.x,y=b.y-u.y,d=x*Math.cos(u.v)+y*Math.sin(u.v)
  if(u.role==0?(d<0||d>550||Math.abs(x*Math.sin(u.v)-y*Math.cos(u.v))>62):D(u,b)>u.radius)continue
  let guard=b.p>0,unit=b.k=='hero'||b.k=='imp'
- hit(a,b,unit?[177,202,129,102][u.role]:90)
+ hit(a,b,unit?damage.ultimate:90)
  if(!guard&&unit){
- if(u.role==2&&a.h)a.h=Math.min(a.m,a.h+(b.k=='hero'?110:35))
+ if(u.role==2&&a.h)a.h=Math.min(a.m,a.h+(b.k=='hero'?65:20))
  if(u.role==3&&b.h){b.st=1.25;b.wind=null}
  }
  }}
@@ -141,9 +146,9 @@ function tick(dt,inputs){
  for(let p of s.b){
  let a=s.u.find(o=>o.id==p.owner),o=s.u.find(o=>o.id==p.target)
  if(o)p.z=angle(p,o)
- let v=dt*(o?420:p.kind=='shot'?740:645);p.x+=Math.cos(p.z)*v;p.y+=Math.sin(p.z)*v;p.life-=dt
+ let v=dt*(o?320:p.kind=='shot'?555:480);p.x+=Math.cos(p.z)*v;p.y+=Math.sin(p.z)*v;p.life-=dt
  let b=o||s.u.find(j=>j.h&&j.t!=p.t&&D(j,p)<(j.k=='imp'?30:44))
- if(b&&D(b,p)<(o?26:45)){let blocked=b.p>0;hit(a,b,o?65:p.kind=='shot'?(p.power==3?70:35)+4*a.l:74+6*a.l);if(p.kind=='nova'&&!blocked)for(let j of s.u)if(j!=b&&j.t!=p.t&&j.h&&D(j,b)<155)hit(a,j,64);if(p.kind=='hook'&&!blocked&&a.h&&b.h&&['hero','imp'].includes(b.k)){let v=angle(a,b);b.x=a.x+76*Math.cos(v);b.y=a.y+76*Math.sin(v);b.st=.45;fx('burst',b,'PULL')}p.life=0;fx('burst',p)}
+ if(b&&D(b,p)<(o?26:45)){let blocked=b.p>0;hit(a,b,o?65:p.kind=='shot'?basic(p.power):damage.special);if(p.kind=='nova'&&!blocked)for(let j of s.u)if(j!=b&&j.t!=p.t&&j.h&&D(j,b)<155)hit(a,j,damage.special);if(p.kind=='hook'&&!blocked&&a.h&&b.h&&['hero','imp'].includes(b.k)){let v=angle(a,b);b.x=a.x+76*Math.cos(v);b.y=a.y+76*Math.sin(v);b.st=.45;fx('burst',b,'PULL')}p.life=0;fx('burst',p)}
  }
  s.b=s.b.filter(p=>p.life>0)
 }
@@ -382,7 +387,7 @@ function bars(a){
  at(a.x,a.y*.76);let h=a.k=="hero",i=a.k=="imp",r=a.k=="core"?1.3:1
  let w=h?86:i?38:106,y=h?-125:i?-53:-151
  rect(ink,-w/2-2,y-2,w+4,10);rect(a.t==side?ice:red,-w/2,y,w*a.h/a.m,6)
- if(h){rect('#031422d6',-39,y-21,78,19);label(a.t==side?'YOU  ·  '+a.l:(mode=='bot'?'BOT':'RIVAL')+'  ·  '+a.l,0,y-6,'white',12)}
+ if(h){rect('#031422d6',-39,y-21,78,19);label(a.t==side?'YOU  ·  '+a.l:(mode=='tutorial'?'TRAINER':mode=='bot'?'BOT':'RIVAL')+'  ·  '+a.l,0,y-6,'white',12)}
  end()
 }
 let flock=[],sparks=[],last=0
@@ -548,7 +553,7 @@ function hud(a){
  let x=j*92-112
  rect(n?'#18212c':j==5?'#764529':'#143748',x-43,-73,86,60);label(n?n.toFixed(1):k,x,-46,n?'#acb9bb':gold,17);label(v.toUpperCase(),x,-25,'#ebf7ef',12)})
  end()
- if(s.t<8)rect('#031321c7',-285,53,570,32);if(s.t<8)label('WASD   Move       •       Break the enemy spire, then the core       •       Esc   Menu',0,77,'#fff8dd',16)
+ if(mode!='tutorial'&&s.t<8)rect('#031321c7',-285,53,570,32);if(mode!='tutorial'&&s.t<8)label('WASD   Move       •       Break the enemy spire, then the core       •       Esc   Menu',0,77,'#fff8dd',16)
  if(!a.h)label('Return in '+Math.ceil(a.resp),0,h*.44,gold,36)
  end();end()
 }
@@ -602,7 +607,7 @@ function draw(dt){
  if(landscape(id).naturalWidth)c.drawImage(landscape(id),-1500,-750,3000,1500)
  rect('#06152a29',-1500,-750,3000,1500)
  for(let x=-12;x<=12;x+=3)for(let d of [-1,1])glow(103*x,240*d-63,65,['#ffab4b','#59ceff','#ff530f'][id]+'44')
- if(!title)fields(id,title)
+ if(!title)fields(id,title);if(mode==='tutorial')lessonMarker()
  if(title){rect(inspecting?'#001227b8':'#001b313d',-900,-700,1800,1400);glow(12,-60,174,'#26ffdf58');if(live){shadow(72);live.draw(true,[a],dt)}else{at(0,0,0,1.63);fighter(a,true);end()}}
  else{
  let units=s.u.filter(o=>o.h).sort((a,b)=>a.y-b.y)
@@ -617,14 +622,95 @@ function draw(dt){
  at(x+14*sin(j+T),y,T+j);oval(['#ffa4ad','#e7ffff','#ff992e'][id],0,0,3.9,1+abs(sin(T+j)));end()}
  end()
  let g=c.createRadialGradient(W/2,H/2,H*.32,W/2,H/2,max(W*.63,H*.75));g.addColorStop(0,'#02132200');g.addColorStop(1,'#010d22af');rect(g,0,0,W,H)
- if(!title)hud(a)
+ if(!title)hud(a);if(mode==='tutorial')lessonUI()
 }
 function show(html){overlay.hidden=false;card.innerHTML=html}
+let lesson=0,advance=0,drillTime=0,drillTarget=null,originRole=0
+const drills=[
+ ['Move','W A S D','Walk into the gold circle on your right.'],
+ ['Basic attack','Left click','Aim at the rival and hold left click to land three hits.'],
+ ['Dash','E','Point to the right and dash toward the gold circle.'],
+ ['Parry','Space','Press Space when the rival starts a red swing. You can retry.'],
+ ['Special','Q','Aim at the rival and land your special attack.'],
+ ['Switch','1 2 3 4','Pick a different fighter. Health and cooldowns carry over in matches.'],
+ ['Ultimate','R','Aim at the rival and hit them with your ultimate.'],
+ ['Deny','F','Deny the weak allied creep marked D to block an enemy last hit.'],
+ ['Break the spire','Left click','Destroy the weakened red spire. In a match, follow your creeps in.'],
+ ['Win the duel','Left click','The spire is down. Destroy the exposed red core.']
+]
+function training(){
+ start('tutorial');lesson=0;setupDrill(chosen)
+}
+function setupDrill(role){
+ game=arena(role,0,0,true);s=game.s;resetFx();advance=drillTime=0;originRole=role;zoom=1;keys={};pulse={}
+ let [a,b,core,tower,ec,et,imp]=s.u
+ s.u.length=6
+ a.x=-65;b.x=50;b.a=Math.PI
+ if([0,2,5,7,8,9].includes(lesson)){b.h=0;b.resp=10000}
+ if(lesson===0||lesson===2)a.x=-145
+ if(lesson===7){imp.x=32;imp.y=0;imp.h=34;imp.st=10000;s.u.push(imp)}
+ if(lesson===8){a.x=540;a.y=et.y;et.h=108;et.st=10000}
+ if(lesson===9){et.h=0;a.x=984;ec.h=108;ec.st=10000}
+ drillTarget=lesson===8?et:lesson===9?ec:lesson===7?imp:b
+}
+function drillTick(dt){
+ let [a,b]=s.u
+ if(advance>0){
+ advance-=dt
+ if(advance<=0){
+ if(++lesson===drills.length){
+ finished=paused=true
+ show('<small>10 / 10 &nbsp; • &nbsp; Training complete</small><h2>Ready for a duel</h2><p>Escort your creeps, take the spire and finish the core. Your base heals you when you retreat.</p><button class=primary onclick="start(\'bot\')">Play vs bot</button><button onclick="home()">Main menu</button>')
+ }else setupDrill(a.role)
+ }
+ return
+ }
+ drillTime+=dt
+ let raw=input(),i={a:raw.a,aim:raw.aim,range:raw.range}
+ if(lesson===0){i.x=raw.x;i.y=raw.y;a.x=Math.max(-375,Math.min(390,a.x));a.y=Math.max(-160,Math.min(160,a.y))}
+ if([1,4,6,8,9].includes(lesson)&&Math.cos(i.a)>.55){i.a=0;i.aim=0;i.range=drillTarget.x-a.x}
+ if([1,8,9].includes(lesson))i.attack=raw.attack
+ if(lesson===2)i.e=raw.e
+ if(lesson===3){i.f=raw.f;a.f=Math.min(a.f,.85);a.h=a.m}
+ if(lesson===4){i.q=raw.q;a.q=Math.min(a.q,1.35)}
+ if(lesson===5)i.swap=raw.swap
+ if(lesson===6){i.ult=raw.ult;a.ult=Math.min(a.ult,1.8)}
+ if(lesson===7)i.d=raw.d
+ let bot={a:Math.PI,attack:lesson===3&&drillTime%2.7>=1.15&&drillTime%2.7<1.25}
+ game.tick(dt,{1:i,'-1':bot})
+ if(lesson===2&&a.dash<=0&&a.e>0&&a.x< -50){a.x=-145;a.y=0;a.e=0}
+ let done=[Math.hypot(a.x-45,a.y)<52,b.h<=b.m-132,a.x>=-50&&a.dash<=0,a.r>0,b.h<b.m,a.role!==originRole,b.h<b.m,a.dn>0,!s.u[5].h,!!s.win][lesson]
+ if(done){advance=.95;tone(780,.34)}
+}
+function lessonUI(){
+ if(finished)return
+ let [title,key,help]=drills[lesson],warning=lesson===3&&s.u[1].wind
+ at(W/2,H*.087,0,min(W/1280,H/720))
+ rect('#041424f5',-334,0,668,96)
+ rect('#435461',-334,94,668,3);rect(gold,-334,94,668*(lesson+(advance?1:0))/10,3)
+ label('TRAINING   '+(lesson+1)+' / 10     •     '+title.toUpperCase(),0,21,gold,13)
+ label(advance?'✓   Well done':warning?'PARRY NOW':key,0,53,advance?ice:warning?'#ff7786':'#fff5de',25)
+ label(advance?(lesson===9?'Training complete':'Up next  ·  '+drills[lesson+1][0]):help,0,79,'#dbeaec',16)
+ label('Esc   •   Pause or leave',0,119,'#fff',13)
+ end()
+}
+function lessonMarker(){
+ if(finished)return
+ let x=lesson===0?45:lesson===2?5:drillTarget.x,y=lesson===0||lesson===2?0:drillTarget.y*.76
+ if(lesson===5)return
+ let r=lesson>=8?83:44+sin(T*4)*3
+ oval('#ffdc7822',x,y,r,.76*r,gold,3)
+ if(lesson===0||lesson===2)label('◆',x,y+6,gold,20)
+}
+$('tutorial').onclick=training
+
+
+
 function home(){source?.close();token=null;waiting=paused=finished=false;mode='menu';side=1;menu.hidden=false;overlay.hidden=true;s=arena().s;resetFx()}
 function guide(){show(`<h2>How to play</h2><p><b>1–4</b> switches fighters instantly. Health, rank and cooldowns carry over. <b>R</b> uses your ultimate every 18 seconds. Ronin cuts a line, Vesper bombards your cursor up to 520 units away, Fang drains enemies and Torque stuns them.</p><p>Escort your wave into the enemy spire’s dashed circle. Destroy the spire to unlock the core. Retreat to your own base to heal.</p>
 <p><b>WASD</b> to move. Press <b>M</b> to mute or unmute. Scroll to zoom. Aim with the mouse. Hold <b>left click</b> for a three-hit combo with a heavy finisher. <b>Q</b> activates your fighter’s special attack. <b>E</b> dashes toward the cursor.</p>
-<p><b>Space</b> guards for 235 ms. Catch an attack to refresh your dash and prime a heavy strike for two seconds.</p>
-<p>Last-hit enemy creeps for 15 essence. Press <b>F</b> near an allied creep marked D at 30% health or less to deny the enemy the last hit and earn 10. Every 60 essence improves health and damage up to rank 6.</p>
+<p><b>Space</b> guards for 360 ms. Catch an attack to refresh your dash and prime a heavy strike for two seconds.</p>
+<p>Last-hit enemy creeps for 15 essence. Press <b>F</b> near an allied creep marked D at 30% health or less to deny the enemy the last hit and earn 10. Every 60 essence adds 45 health up to rank 6. Every fighter on both teams deals 36, 36 and 60 damage per combo, 58 per special hit and 115 per ultimate hit against units. Range, healing and crowd control differ.</p>
 <button onclick="overlay.hidden=true">Back</button>`)}
 function start(m){zoom=1;enableSound();mode=m;game=arena(chosen,(chosen+1)%4,level);s=game.s;side=1;menu.hidden=true;overlay.hidden=true;resetFx();keys={};pulse={};finished=false;paused=false}
 $('solo').onclick=()=>start('bot');$('guide').onclick=guide
@@ -661,7 +747,7 @@ onkeydown=e=>{
  if(mode=='menu'){overlay.hidden=true;return}
  if(waiting||finished)return home()
  if(!overlay.hidden){overlay.hidden=true;paused=false;return}
- paused=mode=='bot';keys={};show('<h2>'+(paused?'Paused':'Duel continues')+'</h2><button onclick="paused=false;overlay.hidden=true">Resume</button><button onclick="home()">Leave duel</button>');return}
+ paused=mode!='net';keys={};show('<h2>'+(paused?'Paused':'Duel continues')+'</h2><button onclick="paused=false;overlay.hidden=true">Resume</button><button onclick="home()">Leave duel</button>');return}
  if(!overlay.hidden||mode=='menu')return
  if(!e.repeat)pulse[e.code]=true;keys[e.code]=true;e.preventDefault()}
 onkeyup=e=>keys[e.code]=false
@@ -671,9 +757,9 @@ onmouseup=()=>keys.mouse=false;onblur=()=>{keys={};pulse={}}
 let then=performance.now(),acc=0
 function loop(now){
  let dt=min(.05,(now-then)/1000);then=now;T+=dt
- if(mode=='bot'&&!paused){acc+=dt;while(acc>=1/60){game.tick(1/60,{1:input()});acc-=1/60}}
+ if((mode=='bot'||mode=='tutorial')&&!paused){acc+=dt;while(acc>=1/60&&!paused){if(mode=='tutorial')drillTick(1/60);else game.tick(1/60,{1:input()});acc-=1/60}}
  draw(dt)
- if(s.win&&!finished){finished=true;source?.close();show('<h2>'+(s.win==side?'Victory':'Defeat')+'</h2><small>Core shattered</small>'+(mode=='bot'?'<button onclick="start(\'bot\')">Rematch</button><button onclick="chooseStage(1);start(&quot;bot&quot;)">Next stage</button>':'')+'<button onclick="home()">Main menu</button>')}
+ if(mode!='tutorial'&&s.win&&!finished){finished=true;source?.close();show('<h2>'+(s.win==side?'Victory':'Defeat')+'</h2><small>Core shattered</small>'+(mode=='bot'?'<button onclick="start(\'bot\')">Rematch</button><button onclick="chooseStage(1);start(&quot;bot&quot;)">Next stage</button>':'')+'<button onclick="home()">Main menu</button>')}
  requestAnimationFrame(loop)}
 requestAnimationFrame(loop)
 </script></html>
