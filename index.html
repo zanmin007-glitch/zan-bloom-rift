@@ -72,7 +72,7 @@ body.playing #perf{left:auto;right:1.4vw;top:calc(1.8vh + 40px)}
 <div id=perf><span id=fps>— FPS</span><button id=performanceMode aria-label="Toggle Pixelbook performance mode">Pixelbook</button></div><div id=mix><button id=sound aria-label="Toggle sound"></button><input type=range id=vol aria-label="Sound volume" min=0 max=100 value=65></div><button id=wallet hidden><strong id=coins></strong><br>Shop · B</button><div id=overlay hidden><section id=card></section></div>
 <script id="simulation">
 
-function arena(first=0,second=0,stage=0,practice=false,easy=false){
+function arena(first=0,second=0,stage=0,practice=false,easy=false,solo=false){
 const catalog=[
  ['◆','Sunstone',250,'+160 max health and heal 160'],
  ['✤','Bloom charm',300,'Restore 8 health each second'],
@@ -95,18 +95,24 @@ function wave(x){for(let t of [1,-1])for(let i=-1;i<=1;i++)add('imp',t,-t*(x+Mat
 wave(282)
 function fx(k,a,v='',z=a.a){s.fx.push({id:++id,k,x:a.x,y:a.y,t:a.t,v,z,b:s.t})}
 function earn(a,n){if(a.k!='hero')return;if(!practice){a.gold+=n*2;fx('text',a,'+'+(n*2)+' G')}a.g+=n;if(a.g>=60&&a.l<6){a.l++;a.g-=60;a.m+=45;a.h+=45;fx('burst',a,'RANK '+a.l)}}
-function hit(a,b,n){
+function hit(a,b,n,role=a.role){
  if(!b||b.h<=0||a.t==b.t)return
- if(b.p>0){fx('burst',b,'PARRY');b.r=2;b.e=0;b.cd=0;b.p=0;if(a.k=='hero'){a.st=.63;a.wind=null}return}
+ if(b.p>0){fx('burst',b,'PARRY');b.r=2;b.e=0;b.cd=0;b.p=0;if(a.k=='hero'){a.st=.63;a.wind=null;a.dash=0;a.cut=null}return}
  if(b.k=='core'&&s.u.some(o=>o.t==b.t&&o.k=='spire'&&o.h))return
- if(a.role==2&&a.h&&['hero','imp'].includes(b.k))a.h=Math.min(a.m,a.h+Math.min(n,b.h)*.23);b.h=Math.max(0,b.h-n);fx('hit',b,n)
+ if(solo&&a.t===1&&b.k==='hero'&&b.t===-1&&role<2)n=Math.round(n*1.1)
+ if(role===2&&a.h&&a.h<a.m&&['hero','imp'].includes(b.k)){
+ const gain=Math.min(a.m-a.h,Math.min(n,b.h)*.30)
+ a.h+=gain
+ if(gain>=.5)fx('heal',a,'+'+Math.round(gain))
+ }
+ b.h=Math.max(0,b.h-n);fx('hit',b,n)
  if(!b.h){
  fx('burst',b)
- if(b.k=='hero'){b.resp=easy&&b.t===1?3:6;b.wind=null;if(a.k=='hero'){a.kills++;earn(a,45)}}
+ if(b.k=='hero'){b.dash=0;b.cut=null;b.resp=easy&&b.t===1?3:6;b.wind=null;if(a.k=='hero'){a.kills++;earn(a,45)}}
  if(b.k=='imp'&&a.k=='hero'){a.cs++;earn(a,15)}
  if(b.k=='core')s.win=a.t
  }}
-function bolt(a,v,target,kind='bolt',power=1){s.b.push({kind,power,x:a.x,y:a.y,t:a.t,z:v,owner:a.id,target:target?.id,life:target?2.5:kind=='shot'?.77:1.09})}
+function bolt(a,v,target,kind='bolt',power=1){s.b.push({kind,role:a.role,power,x:a.x,y:a.y,t:a.t,z:v,owner:a.id,target:target?.id,life:target?2.5:kind=='shot'?.77:1.09})}
 function tick(dt,inputs){
  if(s.win)return
  let prev=s.t;s.t+=dt
@@ -125,7 +131,7 @@ function tick(dt,inputs){
  a.run=false
  
  if(H&&Number.isInteger(inputs[t]?.swap)&&inputs[t].swap>=0&&inputs[t].swap<4&&a.role!==inputs[t].swap){
- a.role=inputs[t].swap;a.wind=null;a.combo=0;a.swing=0;fx('burst',a,['RONIN','VESPER','FANG','TORQUE'][a.role])}
+ a.cut=null;a.wide=false;a.role=inputs[t].swap;a.wind=null;a.combo=0;a.swing=0;fx('burst',a,['RONIN','VESPER','FANG','TORQUE'][a.role])}
  if(H&&stage==1&&s.zones.some(([x,y])=>Math.hypot(x-a.x,y-a.y)<90))a.boost=1.5
  if(a.st)continue
  function move(x,y,v){let d=Math.max(1,Math.hypot(x,y));a.x+=x*v*dt/d;a.y+=y*v*dt/d;a.run=true}
@@ -141,9 +147,23 @@ function tick(dt,inputs){
  }}
  if(-a.x*t>895)a.h=Math.min(a.m,a.h+dt*62)
  if(!a.wind)a.a=i.a||0
- if(i.f&&!a.f){a.p=a.items.includes(4)?.56:.36;a.f=2.65;a.wind=null;fx('guard',a)}
- if(i.e&&!a.e){a.e=a.items.includes(3)?2.56:3.2;a.dash=.2;a.da=a.a;fx('dash',a)}
- if(a.dash>0){move(Math.cos(a.da),Math.sin(a.da),750);a.dash-=dt}
+ if(i.f&&!a.f){a.wide=a.role<2;a.p=a.items.includes(4)?.56:.36;a.f=2.65;a.wind=null;fx('guard',a)}
+ if(i.e&&!a.e){a.e=a.items.includes(3)?2.56:3.2;a.dash=.2;a.da=i.a??a.a;fx('dash',a)
+ a.cut=null
+ if(a.role===0){
+ a.a=a.da;a.swing=.18;a.wind=null;a.cut=[]
+ fx('blade',a,'',a.da)
+ }}
+ if(a.dash>0){move(Math.cos(a.da),Math.sin(a.da),750);a.dash-=dt
+ if(a.cut){
+ a.a=a.da
+ for(const target of enemy){
+ if(!a.cut||a.st)break
+ if(!['hero','imp'].includes(target.k)||a.cut.includes(target.id)||D(a,target)>81)continue
+ a.cut.push(target.id);hit(a,target,42)
+ }
+ if(a.dash<=.00001){a.cut=null;a.dash=0}
+ }}
  else if(i.x||i.y)move(i.x,i.y,(a.wind?70:a.boost?258:170)*(easy&&bot?.76:a.items.includes(2)?1.12:1))
  
  if((i.ult||bot&&!easy&&b.k=='hero'&&dist<[460,500,180,210][a.role])&&!a.ult){
@@ -156,9 +176,12 @@ function tick(dt,inputs){
  if(i.d&&!a.cd&&!a.wind){
  let o=s.u.filter(o=>o.k=='imp'&&o.t==t&&o.h&&o.h<=o.m*.3&&D(a,o)<160).sort((l,r)=>D(a,l)-D(a,r))[0]
  if(o){o.h=0;a.dn++;a.cd=.36;earn(a,10);fx('burst',o,'DENY +10')}}
- if(i.attack&&!a.cd&&!a.wind&&!a.p){a.chain=a.combo?a.chain%3+1:1;a.combo=1.55;a.wind={time:a.r?.12:.34,power:a.r?3:a.chain};a.r=0;a.cd=.70}
+ if(i.attack&&!a.cut&&!a.cd&&!a.wind&&!a.p){a.chain=a.combo?a.chain%3+1:1;a.combo=1.55;a.wind={time:a.r?.12:.34,power:a.r?3:a.chain};a.r=0;a.cd=.70}
  if(a.wind&&(a.wind.time-=dt)<=0){let w=a.wind.power,special=a.wind.special;a.swing=.18;a.wind=null;if(a.role==1){bolt(a,a.a,null,'shot',w);fx('dash',a)}else{fx('slash',a,w)
- for(let o of enemy)if(D(a,o)<(w==3?165:140)&&Math.cos(angle(a,o)-a.a)>(w==3?-.35:.19))hit(a,o,special?damage.special:basic(w))}}
+ const inArc=o=>Math.cos(angle(a,o)-a.a)>(w==3?-.35:.19)
+ const guard=enemy.find(o=>o.p&&o.wide&&D(a,o)<(w==3?165:140)+60&&inArc(o))
+ if(guard)hit(a,guard,0)
+ else for(let o of enemy)if(D(a,o)<(w==3?165:140)&&inArc(o))hit(a,o,special?damage.special:basic(w))}}
  }else if(I){
  if(dist>65){let v=dist<285?angle(a,b):Math.atan2(-a.y*.18,150*t);a.a=v;move(Math.cos(v),Math.sin(v),60)}
  else if(!a.cd){a.a=angle(a,b);a.cd=1.3;hit(a,b,16);fx('slash',a,0)}
@@ -181,7 +204,7 @@ function tick(dt,inputs){
  let x=b.x-u.x,y=b.y-u.y,d=x*Math.cos(u.v)+y*Math.sin(u.v)
  if(u.role==0?(d<0||d>550||Math.abs(x*Math.sin(u.v)-y*Math.cos(u.v))>62):D(u,b)>u.radius)continue
  let guard=b.p>0,unit=b.k=='hero'||b.k=='imp'
- hit(a,b,unit?damage.ultimate:90)
+ hit(a,b,unit?damage.ultimate:90,u.role)
  if(!guard&&unit){
  if(u.role==2&&a.h)a.h=Math.min(a.m,a.h+(b.k=='hero'?65:20))
  if(u.role==3&&b.h){b.st=1.25;b.wind=null}
@@ -192,8 +215,10 @@ function tick(dt,inputs){
  let a=s.u.find(o=>o.id==p.owner),o=s.u.find(o=>o.id==p.target)
  if(o)p.z=angle(p,o)
  let v=dt*(o?320:p.kind=='shot'?555:480);p.x+=Math.cos(p.z)*v;p.y+=Math.sin(p.z)*v;p.life-=dt
+ const catcher=s.u.find(j=>j.h&&j.t!==p.t&&j.p&&j.wide&&D(j,p)<=104)
+ if(catcher){hit(a,catcher,0,p.role);p.life=0;fx('burst',p);continue}
  let b=o||s.u.find(j=>j.h&&j.t!=p.t&&D(j,p)<(j.k=='imp'?30:44))
- if(b&&D(b,p)<(o?26:45)){let blocked=b.p>0;hit(a,b,o?65:p.kind=='shot'?basic(p.power):damage.special);if(p.kind=='nova'&&!blocked)for(let j of s.u)if(j!=b&&j.t!=p.t&&j.h&&D(j,b)<155)hit(a,j,damage.special);if(p.kind=='hook'&&!blocked&&a.h&&b.h&&['hero','imp'].includes(b.k)){let v=angle(a,b);b.x=a.x+76*Math.cos(v);b.y=a.y+76*Math.sin(v);b.st=.45;fx('burst',b,'PULL')}p.life=0;fx('burst',p)}
+ if(b&&D(b,p)<(o?26:45)){let blocked=b.p>0;hit(a,b,o?65:p.kind=='shot'?basic(p.power):damage.special,p.role);if(p.kind=='nova'&&!blocked)for(let j of s.u)if(j!=b&&j.t!=p.t&&j.h&&D(j,b)<155)hit(a,j,damage.special,p.role);if(p.kind=='hook'&&!blocked&&a.h&&b.h&&['hero','imp'].includes(b.k)){let v=angle(a,b);b.x=a.x+76*Math.cos(v);b.y=a.y+76*Math.sin(v);b.st=.45;fx('burst',b,'PULL')}p.life=0;fx('burst',p)}
  }
  s.b=s.b.filter(p=>p.life>0)
 }
@@ -291,7 +316,7 @@ function pick(j){
  if(typeof spinValueReset=="function")spinValueReset()
  chosen=j
  $('picks').innerHTML=roster.map((name,i)=>'<button class="'+(i==j?'chosen':'')+'" onclick="pick('+i+')">'+name+'</button>').join('')
- $('skill').innerHTML=['Blade combo  •  Q fires a spirit bolt','Ranged cannon  •  Q explodes on impact','Healing claws  •  Q lunges and slashes','Heavy fists  •  Q reels in an enemy'][j]+'<br><b>R &nbsp; '+ults[j]+'</b> &nbsp; '+tips[j]
+ $('skill').innerHTML=['E Blade dash  •  Space Wide parry','Q Explosive shot  •  Space Wide parry','30% lifesteal  •  Q lunges and slashes','Heavy fists  •  Q reels in an enemy'][j]+'<br><b>R &nbsp; '+ults[j]+'</b> &nbsp; '+tips[j]
 }
 pick(chosen)
 function fighter(a,hero=false){
@@ -571,6 +596,11 @@ function unit(a){
  at(a.x,a.y*.76)
  let f=color(a.t),h=a.k=='hero',i=a.k=='imp',r=a.k=='core'?1.3:1
  if(h){
+ if(a.p&&a.wide){
+ oval('#ffdc791c',0,0,104,79,gold,3)
+ oval(null,0,0,98,74,'#fff7ceaa',1)
+ for(let j=0;j<8;j++){let v=j*pi/4+T*2;glow(104*cos(v),79*sin(v),10,'#ffe393cc')}
+ }
  if(a.p||a.r||a.st){oval(null,0,-27,52,52,a.p?gold:a.st?red:ice,3);label(a.p?'GUARD':a.st?'STUN':'RIPOSTE',0,-143,gold)}
  if(a.wind&&a.role!=1){at(0,0);c.scale(1,.76);c.beginPath();let v=a.wind.power==3?1.93:1.37;c.moveTo(0,0);c.arc(0,0,a.wind.power==3?165:140,a.a-v,a.a+v);c.closePath();shape(f+'44',f);end()}
  if(a.t==side)oval(null,0,0,37,24,gold,2)
@@ -640,13 +670,21 @@ function effects(dt){
  if(abs(x-cam)<680)tone(big?195:o.k=='slash'?420:115,big?.35:.09)
  }}
  at(x,y);c.globalAlpha=max(0,1-t*3.6)
- if(o.k=='slash'){
+ if(o.k=='blade'){
+ c.scale(1,.76);c.rotate(o.z)
+ const tip=min(150,t*750)
+ for(let j of [-1,1]){
+ poly(f+'88',[-22,0,tip,j*58,tip+60,0,tip,j*36])
+ line('#fff3c6',3,0,0,tip,j*42,tip+60,0)
+ }
+ c.beginPath();c.arc(tip,0,79,-1.36,1.36);shape(null,'#fff7cd',5)
+ }else if(o.k=='slash'){
  c.scale(1,.76);let r=o.v==3?165:o.v?140:65
  c.rotate(o.z+t*8-1.2)
  for(let j=1;j<=3;j++){c.beginPath();c.arc(0,0,r-j*6,-1.16,1.16);shape(null,j==2?'#fffde1':f,8-j)}
  }else if(o.k!='text'){
  let r=13+t*(o.k=='burst'?500:205);oval(null,0,-24,r,r*.83,f,4);glow(0,-27,75,f+'99')}
- c.globalAlpha=min(1,max(0,2-t*2.5));if(o.v&&o.k!='slash'){c.shadowColor=ink;c.shadowBlur=5;label(o.v,0,-72-t*90,o.k=='hit'?'#fff':gold,18)}
+ c.globalAlpha=min(1,max(0,2-t*2.5));if(o.v&&o.k!='slash'){c.shadowColor=ink;c.shadowBlur=5;label(o.v,0,-72-t*90,o.k=='heal'?'#64ffad':o.k=='hit'?'#fff':gold,18)}
  end()}
  sparks=sparks.filter(p=>p.t>0)
  c.globalCompositeOperation='lighter'
@@ -871,7 +909,7 @@ function hud(a){
  rect('#473140',-386,-48,208,17);rect(ice,-386,-48,208*a.h/a.m,17)
  label(Math.ceil(a.h)+' / '+a.m,-282,-35,ink,13)
  rect('#394452',-386,-24,208,5);rect(gold,-386,-24,208*min(1,a.g/60),5)
- ;[['LMB',a.r?'Counter':attacks[a.role],a.cd],['Q',skills[a.role],a.q],['E','Dash',a.e],['Space','Parry',a.f],['F','Deny',0],['R',ults[a.role],a.ult]].forEach(([k,v,n],j)=>{
+ ;[['LMB',a.r?'Counter':attacks[a.role],a.cd],['Q',skills[a.role],a.q],['E',a.role===0?'Blade dash':'Dash',a.e],['Space',a.role<2?'Wide parry':'Parry',a.f],['F','Deny',0],['R',ults[a.role],a.ult]].forEach(([k,v,n],j)=>{
  let x=j*92-112
  rect(n?'#18212c':j==5?'#764529':'#143748',x-43,-73,86,60);label(n?n.toFixed(1):k,x,-46,n?'#acb9bb':gold,17);label(v.toUpperCase(),x,-25,'#ebf7ef',12)})
  end()
@@ -1061,9 +1099,9 @@ function home(){shopping=false;pendingBuy=undefined;document.body.classList.remo
 function guide(){show(`<h2>How to play</h2><p><b>1–4</b> switches fighters instantly. Health, rank and cooldowns carry over. <b>R</b> uses your ultimate every 18 seconds. Ronin cuts a line, Vesper bombards your cursor up to 520 units away, Fang drains enemies and Torque stuns them.</p><p>Escort your wave into the enemy spire’s dashed circle. Destroy the spire to unlock the core. Retreat to your own base to heal.</p>
 <p><b>WASD</b> to move. Press <b>M</b> to mute or unmute. Scroll to zoom. The FPS button switches between Full HD and adaptive Pixelbook mode. Hold <b>Tab</b> to expand the minimap. Gold marks you, circles show cores, squares show spires and dots show creeps. The white frame follows your camera. Aim with the mouse. Hold <b>left click</b> for a three-hit combo with a heavy finisher. <b>Q</b> activates your fighter’s special attack. <b>E</b> dashes toward the cursor.</p>
 <p><b>Space</b> guards for 360 ms. Catch an attack to refresh your dash and prime a heavy strike for two seconds.</p>
-<p>Press <b>B</b> to shop with match gold. Start with 300 and earn 6 per second. Solo play pauses while shopping. Easy bots attack less often and you respawn in 3 seconds.</p><p>Last-hit enemy creeps for 15 essence. Press <b>F</b> near an allied creep marked D at 30% health or less to deny the enemy the last hit and earn 10. Every 60 essence adds 45 health up to rank 6. Every fighter on both teams deals 36, 36 and 60 damage per combo, 58 per special hit and 115 per ultimate hit against units. Range, healing and crowd control differ.</p>
+<p>Press <b>B</b> to shop with match gold. Start with 300 and earn 6 per second. Solo play pauses while shopping. Easy bots attack less often and you respawn in 3 seconds.</p><p>Last-hit enemy creeps for 15 essence. Press <b>F</b> near an allied creep marked D at 30% health or less to deny the enemy the last hit and earn 10. Every 60 essence adds 45 health up to rank 6. Base attacks deal 36, 36 and 60 damage per combo, 58 per special hit and 115 per ultimate hit against units. Ronin and Vesper deal 10% extra damage against the solo bot. Their wider parry intercepts shots and catches melee swings from farther away. Ronin’s E cuts through fighters and creeps for 42 damage each. Fang restores 30% of damage dealt to fighters and creeps.</p>
 <button onclick="overlay.hidden=true">Back</button>`)}
-function start(m){document.body.classList.add("playing");zoom=level===1?.91:1;enableSound();mode=m;game=arena(chosen,(chosen+1)%4,level,false,m==='bot'&&easyBot);s=game.s;side=1;menu.hidden=true;overlay.hidden=true;resetFx();keys={};pulse={};finished=false;paused=false}
+function start(m){document.body.classList.add("playing");zoom=level===1?.91:1;enableSound();mode=m;game=arena(chosen,(chosen+1)%4,level,false,m==='bot'&&easyBot,m==='bot');s=game.s;side=1;menu.hidden=true;overlay.hidden=true;resetFx();keys={};pulse={};finished=false;paused=false}
 $('solo').onclick=()=>start('bot');$('guide').onclick=guide
 
 $('multi').onclick=()=>show('<h2>Online duel</h2><p>GitHub Pages hosts solo matches. For a live duel, open the same Riftbloom server as your opponent, then select Online Duel there. Only use a server you trust.</p><input id="server" type="url" placeholder="https://your-server" aria-label="Game server address" style="text-transform:none;letter-spacing:0"><p id="error" role="alert"></p><button onclick="goServer()">Open server</button><button onclick="home()">Back</button>')
